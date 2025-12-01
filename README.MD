@@ -35,20 +35,24 @@ For each condition, we train **two versions**:
 
 During inference, both models are used together for comprehensive prediction.
 
-### Multi-Scale Inference
+### Multi-Scale Training & Inference
 
-Three image resolutions are used during inference:
-- **384×384**: Fast inference, captures global context
+**Training**: Models trained at two resolutions:
+- **384×384**: Faster training, captures global context
 - **512×512**: Balanced speed and accuracy
-- **768×768**: High precision, captures fine details
 
-Final predictions are averaged across all scales for robustness.
+**Inference**: Three image resolutions for robust predictions:
+- **384×384**: Fast inference
+- **512×512**: Balanced inference
+- **768×768**: High precision (uses 512px models)
+
+Final predictions are averaged across all scales.
 
 ## 📁 Project Structure
 
 ```
 rsna-2024-lumbar-spine/
-├── data_process/                           # Data preparation scripts
+├── data_process/                           # Data preparation notebooks
 │   ├── lsdc-gen-yolo-data-384.ipynb       # Generate 384px training data
 │   ├── lsdc-gen-yolo-data-384-severe.ipynb # Generate 384px severe data
 │   ├── lsdc-gen-yolo-data-512.ipynb       # Generate 512px training data
@@ -64,7 +68,7 @@ rsna-2024-lumbar-spine/
 │   ├── train_yolo_ss_severe.py            # Train SS severe model
 │   ├── train_yolo_nfn.py                  # Train NFN normal model
 │   ├── train_yolo_nfn_severe.py           # Train NFN severe model
-│   └── yolo_*.yaml                        # YAML configs (fold × size × version)
+│   └── yolo_*.yaml                        # YAML configs (42 files)
 │
 ├── train.ipynb                             # Master training notebook
 ├── inference.ipynb                         # Inference pipeline
@@ -81,38 +85,83 @@ pip install ultralytics albumentations pydicom pandas numpy opencv-python tqdm
 
 ### Step 1: Data Preparation
 
-Generate YOLO-format training data for each condition:
+Generate YOLO-format training data:
 
 ```bash
 # Run data preparation notebooks in data_process/
-# These will convert DICOM images and coordinates to YOLO format
+# These convert DICOM images and coordinates to YOLO format
+jupyter notebook data_process/lsdc-gen-yolo-data-384.ipynb
+jupyter notebook data_process/lsdc-gen-yolo-data-384-severe.ipynb
 jupyter notebook data_process/lsdc-gen-yolo-data-512.ipynb
 jupyter notebook data_process/lsdc-gen-yolo-data-512-severe.ipynb
-# ... repeat for other sizes and conditions
+# ... repeat for other sizes
 ```
 
 **Output**: Creates `data_fold{0,1}/` directories with images and labels in YOLO format.
 
 ### Step 2: Training
 
-Train all models (24 total: 3 conditions × 2 versions × 2 folds × 2 sizes):
+Train all models using the provided scripts. Total: **24 models** (3 conditions × 2 versions × 2 folds × 2 sizes)
+
+#### SCS Models (Spinal Canal Stenosis) - 30 epochs
 
 ```bash
-# SCS Models
-python script_and_yaml/train_yolo_scs.py yolov8l.pt 0 512 30
+# 512px models
 python script_and_yaml/train_yolo_scs_severe.py yolov8l.pt 0 512 30
-python script_and_yaml/train_yolo_scs.py yolov8l.pt 1 512 30
 python script_and_yaml/train_yolo_scs_severe.py yolov8l.pt 1 512 30
+python script_and_yaml/train_yolo_scs.py yolov8l.pt 0 512 30
+python script_and_yaml/train_yolo_scs.py yolov8l.pt 1 512 30
 
-# Repeat for SS and NFN...
-# Or use train.ipynb to run all training commands
+# 384px models
+python script_and_yaml/train_yolo_scs_severe.py yolov8l.pt 0 384 30
+python script_and_yaml/train_yolo_scs_severe.py yolov8l.pt 1 384 30
+python script_and_yaml/train_yolo_scs.py yolov8l.pt 0 384 30
+python script_and_yaml/train_yolo_scs.py yolov8l.pt 1 384 30
 ```
+
+#### SS Models (Subarticular Stenosis) - 35 epochs
+
+```bash
+# 512px models
+python script_and_yaml/train_yolo_ss_severe.py yolov8l.pt 0 512 35
+python script_and_yaml/train_yolo_ss_severe.py yolov8l.pt 1 512 35
+python script_and_yaml/train_yolo_ss.py yolov8l.pt 0 512 35
+python script_and_yaml/train_yolo_ss.py yolov8l.pt 1 512 35
+
+# 384px models
+python script_and_yaml/train_yolo_ss_severe.py yolov8l.pt 0 384 35
+python script_and_yaml/train_yolo_ss_severe.py yolov8l.pt 1 384 35
+python script_and_yaml/train_yolo_ss.py yolov8l.pt 0 384 35
+python script_and_yaml/train_yolo_ss.py yolov8l.pt 1 384 35
+```
+
+#### NFN Models (Neural Foraminal Narrowing) - 35 epochs
+
+```bash
+# 512px models
+python script_and_yaml/train_yolo_nfn_severe.py yolov8l.pt 0 512 35
+python script_and_yaml/train_yolo_nfn_severe.py yolov8l.pt 1 512 35
+python script_and_yaml/train_yolo_nfn.py yolov8l.pt 0 512 35
+python script_and_yaml/train_yolo_nfn.py yolov8l.pt 1 512 35
+
+# 384px models
+python script_and_yaml/train_yolo_nfn_severe.py yolov8l.pt 0 384 35
+python script_and_yaml/train_yolo_nfn_severe.py yolov8l.pt 1 384 35
+python script_and_yaml/train_yolo_nfn.py yolov8l.pt 0 384 35
+python script_and_yaml/train_yolo_nfn.py yolov8l.pt 1 384 35
+```
+
+**Training Arguments**:
+- `yolov8l.pt`: Pretrained YOLOv8-Large weights
+- `0` or `1`: Fold index for cross-validation
+- `384` or `512`: Image size for training
+- `30` or `35`: Number of epochs
 
 **Training Time**: ~6-8 hours on GPU for all models
 
 ### Step 3: Inference
 
-Run multi-scale inference:
+Run multi-scale inference using the inference notebook:
 
 ```bash
 jupyter notebook inference.ipynb
@@ -123,6 +172,19 @@ The pipeline will:
 2. Run inference at 384px, 512px, and 768px
 3. Ensemble predictions across scales
 4. Generate `submission.csv`
+
+**Inference Script Usage** (manual):
+```bash
+python infer.py /path/to/models 384 1 pred1.csv
+python infer.py /path/to/models 512 1 pred2.csv
+python infer.py /path/to/models 768 1 pred3.csv
+```
+
+**Arguments**:
+- `/path/to/models`: Directory containing trained model weights
+- `384/512/768`: Image size for inference
+- `1`: Fold index to use (0 or 1)
+- `pred1.csv`: Output prediction file
 
 ## 🔧 Technical Details
 
@@ -135,7 +197,9 @@ The pipeline will:
 # Coordinate transformation
 x_center = x / image_width
 y_center = y / image_height
-width = FIXED_BOX_SIZE / image_width
+
+# Fixed bounding box size
+width = FIXED_BOX_SIZE / image_width    # 28/384 or 28/512
 height = FIXED_BOX_SIZE / image_height
 
 # YOLO format: class_id x_center y_center width height
@@ -156,7 +220,7 @@ Different MRI sequences are optimal for different conditions:
 Smart weighting strategy to improve predictions:
 
 ```python
-# Severity-based scaling
+# Severity-based scaling (applied when score > 0.2)
 if severity == 'Severe':
     score *= 1.8      # Boost severe detection
 elif severity == 'Moderate':
@@ -168,18 +232,33 @@ else:
 scores = scores / scores.sum()
 ```
 
+### Study-Level Aggregation
+
+For each study with multiple images:
+```python
+# Take maximum confidence across all images
+final_score = np.max(all_predictions)
+```
+
 ## 📊 Model Training Details
 
 ### Hyperparameters
 
 ```yaml
-Model: YOLOv8-Large
-Image Sizes: 384, 512, 768
+Model: YOLOv8-Large (yolov8l.pt)
+Training Sizes: 384, 512
+Inference Sizes: 384, 512, 768
 Batch Size: 16
-Epochs: 30 (SCS), 35 (SS, NFN)
+Epochs: 
+  - SCS: 30
+  - SS: 35
+  - NFN: 35
 Optimizer: AdamW
 Learning Rate: 0.001
-Confidence Threshold: 0.01 (SCS), 0.02 (SS, NFN)
+Confidence Thresholds:
+  - SCS: 0.01
+  - SS: 0.02
+  - NFN: 0.02
 ```
 
 ### Data Augmentation
@@ -194,15 +273,29 @@ Confidence Threshold: 0.01 (SCS), 0.02 (SS, NFN)
 ### Cross-Validation
 
 2-fold cross-validation strategy:
-- Fold 0: Train on studies where `fold != 0`, validate on `fold == 0`
-- Fold 1: Train on studies where `fold != 1`, validate on `fold == 1`
+- **Fold 0**: Train on `fold != 0`, validate on `fold == 0`
+- **Fold 1**: Train on `fold != 1`, validate on `fold == 1`
 
-## 🎯 Key Results
+## 🎯 Model Architecture Summary
 
-The dual-model + multi-scale approach provides:
-- ✅ Improved detection of severe cases (critical for clinical use)
-- ✅ Robust predictions across different image qualities
-- ✅ Better generalization through ensemble
+```
+Total Models: 24
+
+Breakdown:
+├── SCS (Spinal Canal Stenosis)
+│   ├── Normal version: 4 models (fold0/1 × size384/512)
+│   └── Severe version: 4 models (fold0/1 × size384/512)
+│
+├── SS (Subarticular Stenosis)
+│   ├── Normal version: 4 models (fold0/1 × size384/512)
+│   └── Severe version: 4 models (fold0/1 × size384/512)
+│
+└── NFN (Neural Foraminal Narrowing)
+    ├── Normal version: 4 models (fold0/1 × size384/512)
+    └── Severe version: 4 models (fold0/1 × size384/512)
+
+Inference: Uses fold 1 models at 3 scales (384/512/768)
+```
 
 ## 🔍 File Naming Convention
 
@@ -212,57 +305,56 @@ The dual-model + multi-scale approach provides:
 yolo_{condition}_fold{fold}_{size}_{version}.yaml
 
 Examples:
-- yolo_scs_fold0_512.yaml          # SCS, Fold 0, 512px, Normal version
-- yolo_ss_fold1_384_severe.yaml    # SS, Fold 1, 384px, Severe version
+- yolo_scs_fold0_512.yaml          # SCS, Fold 0, 512px, Normal
+- yolo_ss_fold1_384_severe.yaml    # SS, Fold 1, 384px, Severe
 ```
 
-### Model Weights
+### Model Weights (Output)
 
 ```
 {condition}_fold{fold}_{size}_{version}.pt
 
 Examples:
 - scs_fold0_512_normal.pt
-- nfn_fold1_768_severe.pt
+- ss_fold1_384_severe.pt
+- nfn_fold0_512_normal.pt
 ```
 
 ## 📝 Usage Notes
 
 ### For Kaggle Submission
 
-1. Upload this repository to Kaggle as a dataset
+1. Upload this repository and trained models to Kaggle as datasets
 2. Create a new notebook
-3. Add the dataset and model weights
+3. Add the datasets
 4. Run `inference.ipynb`
 5. Submit the generated `submission.csv`
 
 ### For Local Reproduction
 
-1. Download competition data
+1. Download competition data from Kaggle
 2. Update paths in notebooks to point to your local data
 3. Follow the Quick Start guide above
+4. Ensure you have a GPU with at least 16GB memory
 
 ## 🛠️ Customization
 
-### Training New Models
+### Training with Different Settings
 
-To train with different settings:
+```bash
+# Use a different model
+python script_and_yaml/train_yolo_scs.py yolov8x.pt 0 640 50
 
-```python
-# Edit YAML config file
-path: /your/data/path
-train: images/train
-val: images/val
-nc: 15  # number of classes
-names: [...]  # class names
-
-# Run training
-python train_yolo_scs.py yolov8x.pt 0 640 50  # Larger model, bigger size, more epochs
+# Parameters:
+# - yolov8x.pt: YOLOv8-XLarge (larger model)
+# - 0: Fold index
+# - 640: Image size
+# - 50: More epochs
 ```
 
-### Adjusting Inference
+### Adjusting Inference Confidence
 
-Modify confidence thresholds in `inference.ipynb`:
+Edit the `settings` in `infer.py`:
 
 ```python
 settings = [
@@ -272,12 +364,20 @@ settings = [
 ]
 ```
 
-## ⚠️ Important Notes
+### Modifying Severity Scalers
 
-1. **GPU Memory**: Training requires ~16GB GPU memory for 512px images
-2. **Disk Space**: Full dataset generation needs ~50GB storage
-3. **Time**: Complete pipeline takes ~10-12 hours for full training
-4. **Dependencies**: Ensure CUDA is properly configured for GPU training
+In `infer.py`, adjust the post-processing weights:
+
+```python
+if severity == 'Severe':
+    scaler = 1.8      # Increase for more severe predictions
+elif severity == 'Moderate':
+    scaler = 1.2      # Adjust moderate sensitivity
+else:
+    scaler = 0.8488   # Adjust normal/mild sensitivity
+```
+
+
 
 ## 📚 References
 
@@ -285,20 +385,7 @@ settings = [
 - [Ultralytics YOLOv8](https://github.com/ultralytics/ultralytics)
 - [YOLOv8 Documentation](https://docs.ultralytics.com/)
 
-## 📄 License
-
-This project is for educational and research purposes. Competition data is subject to Kaggle's competition rules.
-
-## 🙏 Acknowledgments
-
-- RSNA for organizing the competition
-- Ultralytics for the YOLOv8 framework
-- Kaggle community for insights and discussions
-
-## 📧 Contact
-
-For questions or collaborations, please open an issue or contact via Kaggle.
-
----
 
 **Happy Coding!** 🚀
+
+If you find this repository helpful, please consider giving it a ⭐!
