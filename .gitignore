@@ -1,0 +1,18 @@
+instruction.docx
+# Python cache
+__pycache__/
+*.pyc
+
+# Kaggle outputs / large files
+runs/
+*.pt
+
+# Jupyter checkpoints
+.ipynb_checkpoints/
+
+# IDE
+.vscode/
+.idea/
+
+# Secrets
+*.env
